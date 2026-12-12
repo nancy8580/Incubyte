@@ -37,7 +37,8 @@ Deletion returns a conflict when an event has booking history.
 `GET /api/events/search` accepts optional `name`, `venue`, `category`, `from`,
 `to`, `min_price`, and `max_price` filters; supplied filters are combined.
 Authenticated users can book tickets with `POST /api/events/{id}/book` and a
-JSON body such as `{"tickets": 2}`.
+JSON body such as `{"tickets": 2}`. `GET /api/bookings/me` returns the
+signed-in user's booking history, newest first.
 
 Run the backend tests from the repository root:
 

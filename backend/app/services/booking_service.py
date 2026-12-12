@@ -49,6 +49,10 @@ class BookingService:
         )
         return self.booking_repository.create(session, booking)
 
+    def list_for_user(self, session: Session, user_id: int) -> list[Booking]:
+        """List the authenticated user's bookings newest first."""
+        return self.booking_repository.list_for_user(session, user_id)
+
     def _raise_reservation_failure(
         self,
         session: Session,

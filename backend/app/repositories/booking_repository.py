@@ -14,6 +14,16 @@ class BookingRepository:
     """Persist booking records and their associated event seat change."""
 
     @staticmethod
+    def list_for_user(session: Session, user_id: int) -> list[Booking]:
+        """Return one user's bookings newest first with a stable tie-break."""
+        statement = (
+            select(Booking)
+            .where(Booking.user_id == user_id)
+            .order_by(Booking.booked_at.desc(), Booking.id.desc())
+        )
+        return list(session.scalars(statement).all())
+
+    @staticmethod
     def decrement_seats_if_available(
         session: Session,
         event_id: int,
