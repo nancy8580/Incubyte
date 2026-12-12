@@ -16,6 +16,8 @@ from app.core.database import build_engine, build_session_factory
 from app.main import create_app
 from app.models import Base, Event, EventCategory, User, UserRole
 
+TEST_SECRET_KEY = "test-only-secret-key"
+
 
 @pytest.fixture(scope="session")
 def test_database_url(tmp_path_factory: pytest.TempPathFactory) -> str:
@@ -55,9 +57,11 @@ def db_session(test_engine: Engine) -> Session:
 
 
 @pytest.fixture
-def client(test_database_url: str) -> TestClient:
+def client(test_database_url: str, db_session: Session) -> TestClient:
     """Provide a TestClient wired to the isolated database for this run."""
-    test_app = create_app(Settings(database_url=test_database_url))
+    test_app = create_app(
+        Settings(database_url=test_database_url, secret_key=TEST_SECRET_KEY)
+    )
     with TestClient(test_app) as test_client:
         yield test_client
     test_app.state.engine.dispose()
