@@ -1,7 +1,10 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
+from threading import Barrier
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from sqlalchemy import event as sqlalchemy_event
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -132,3 +135,62 @@ def test_booking_persists_owner_event_price_snapshot_time_and_confirmed_status(
 
     assert booking.unit_price_snapshot == Decimal("12.50")
     assert booking.total_price == Decimal("37.50")
+
+
+def test_concurrent_requests_cannot_book_the_same_last_seat(
+    test_database_url, db_session: Session, event_factory, user_factory
+):
+    from app.core.config import Settings
+    from app.main import create_app
+    from fastapi.testclient import TestClient
+
+    event = event_factory(seats_available=1)
+    first_user = user_factory()
+    second_user = user_factory()
+    first_headers = _headers(first_user)
+    second_headers = _headers(second_user)
+    db_session.commit()
+
+    first_app = create_app(
+        Settings(database_url=test_database_url, secret_key=TEST_SECRET_KEY)
+    )
+    second_app = create_app(
+        Settings(database_url=test_database_url, secret_key=TEST_SECRET_KEY)
+    )
+    update_barrier = Barrier(2)
+
+    def wait_before_event_update(connection, cursor, statement, parameters, context, executemany):
+        if statement.lstrip().upper().startswith("UPDATE EVENTS"):
+            update_barrier.wait(timeout=5)
+
+    sqlalchemy_event.listen(first_app.state.engine, "before_cursor_execute", wait_before_event_update)
+    sqlalchemy_event.listen(second_app.state.engine, "before_cursor_execute", wait_before_event_update)
+
+    try:
+        with (
+            TestClient(first_app, raise_server_exceptions=False) as first_client,
+            TestClient(second_app, raise_server_exceptions=False) as second_client,
+        ):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                first = pool.submit(
+                    first_client.post,
+                    f"/api/events/{event.id}/book",
+                    json={"tickets": 1},
+                    headers=first_headers,
+                )
+                second = pool.submit(
+                    second_client.post,
+                    f"/api/events/{event.id}/book",
+                    json={"tickets": 1},
+                    headers=second_headers,
+                )
+                responses = [first.result(timeout=10), second.result(timeout=10)]
+    finally:
+        first_app.state.engine.dispose()
+        second_app.state.engine.dispose()
+
+    assert sorted(response.status_code for response in responses) == [201, 409]
+    assert _available_seats(db_session, event.id) == 0
+    bookings = list(db_session.scalars(select(Booking).where(Booking.event_id == event.id)))
+    assert len(bookings) == 1
+    assert sum(booking.tickets for booking in bookings) == 1
