@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { apiRequest, TOKEN_STORAGE_KEY } from "./client.js";
+import { apiRequest, searchEvents, TOKEN_STORAGE_KEY } from "./client.js";
 
 describe("apiRequest", () => {
   afterEach(() => {
@@ -21,11 +21,9 @@ describe("apiRequest", () => {
     const result = await apiRequest("/events");
 
     expect(result).toEqual({ status: "ok" });
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/events",
-      expect.objectContaining({
-        headers: expect.objectContaining({ Authorization: "Bearer session-token" }),
-      }),
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/events");
+    expect(fetchMock.mock.calls[0][1].headers.get("Authorization")).toBe(
+      "Bearer session-token",
     );
   });
 
@@ -48,5 +46,20 @@ describe("apiRequest", () => {
     expect(sessionStorage.getItem(TOKEN_STORAGE_KEY)).toBeNull();
     expect(onLogout).toHaveBeenCalledTimes(1);
     window.removeEventListener("auth:logout", onLogout);
+  });
+
+  it("sends combined event filters to the search endpoint", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response("[]", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await searchEvents({ name: "jazz night", category: "concert", min_price: "20.00" });
+
+    const requestUrl = new URL(fetchMock.mock.calls[0][0], window.location.origin);
+    expect(requestUrl.pathname).toBe("/api/events/search");
+    expect(Object.fromEntries(requestUrl.searchParams)).toEqual({
+      name: "jazz night",
+      category: "concert",
+      min_price: "20.00",
+    });
   });
 });

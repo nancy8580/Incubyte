@@ -59,6 +59,28 @@ Pop-Location
 Each pytest run creates a file-backed SQLite database in pytest's temporary
 directory; the database is not shared with the app's local database.
 
+## Frontend
+
+Use Node.js 22.12 or newer. Keep the FastAPI server running in one PowerShell
+window, then start Vite from the repository root in a second window:
+
+```powershell
+Set-Location frontend
+npm install
+npm run dev
+```
+
+Vite prints the local URL (usually `http://localhost:5173`). Its `/api` proxy
+forwards requests to FastAPI at `http://127.0.0.1:8000`; set
+`VITE_API_PROXY_TARGET` if the backend uses another address. Run the frontend
+tests and production build from `frontend/` with `npm run test:run` and
+`npm run build`.
+
+The browser stores its bearer token in `sessionStorage`, so it survives reloads
+in the current tab and is cleared when that tab closes. JavaScript can still
+read it; an XSS flaw could steal it. Production should use HTTPS and a same-origin
+reverse proxy, or configure FastAPI CORS for the deployed frontend origin.
+
 ## My AI Usage
 
 This section will be completed as the project is built, with the tools used,

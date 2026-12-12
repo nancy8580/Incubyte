@@ -41,3 +41,16 @@ database. `alembic check` reported no model/migration differences after upgrade.
 The test suite uses one temporary SQLite database per pytest run and cleans its
 tables between tests. The initial Alembic migration was also applied and rolled
 back against a separate temporary SQLite database.
+
+## Frontend
+
+Command (run from `frontend/`): `npm run test:run`
+
+Latest result: **12 passed**. React Testing Library tests cover login validation,
+trimmed valid submission, and server-error display; registration password
+confirmation and submitted public fields; combinable event filters and clearing;
+bearer-token attachment, 401 logout, and query construction; redirecting an
+unauthenticated dashboard visitor to login; and redirecting an authenticated
+visitor to login after a protected request returns 401.
+
+`npm run build` completed successfully with Vite.
