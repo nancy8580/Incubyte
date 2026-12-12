@@ -1,0 +1,10 @@
+# Store text files with LF in the repo regardless of OS, so diffs don't show
+# every line changed when someone on macOS/Linux opens the project.
+* text=auto eol=lf
+
+# PowerShell scripts are run on Windows; keep CRLF for them.
+*.ps1 text eol=crlf
+
+*.png binary
+*.jpg binary
+*.pdf binary

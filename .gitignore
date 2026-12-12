@@ -1,0 +1,40 @@
+# ---- Private files: NEVER commit (personal notes, AI instructions, the brief) ----
+CLAUDE.md
+docs/PROJECT_GUIDE.md
+docs/DECISIONS.md
+ASSESSMENT.pdf
+.claude/
+
+# ---- Secrets & local databases ----
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite3
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+
+# ---- Node / frontend ----
+node_modules/
+dist/
+coverage/
+*.local
+
+# ---- Submission artefact ----
+*.bundle
+
+# ---- Editors & OS ----
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini
+.DS_Store
