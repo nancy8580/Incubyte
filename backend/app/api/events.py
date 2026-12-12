@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.auth.dependencies import get_current_user, require_admin
 from app.core.database import get_db_session
 from app.models import User
+from app.schemas.bookings import BookingCreateRequest, BookingResponse
 from app.schemas.events import (
     EventCreateRequest,
     EventResponse,
@@ -15,9 +16,11 @@ from app.schemas.events import (
     EventUpdateRequest,
 )
 from app.services.event_service import EventService
+from app.services.booking_service import BookingService
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 event_service = EventService()
+booking_service = BookingService()
 
 
 @router.get("", response_model=list[EventResponse])
@@ -69,3 +72,18 @@ def delete_event(
     """Delete an event only when its booking history is empty."""
     event_service.delete(session, event_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/{event_id}/book",
+    response_model=BookingResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def book_event(
+    event_id: int,
+    payload: BookingCreateRequest,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> BookingResponse:
+    """Book a positive number of tickets for the authenticated user."""
+    return booking_service.book(session, event_id, current_user.id, payload.tickets)

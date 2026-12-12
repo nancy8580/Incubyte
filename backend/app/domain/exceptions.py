@@ -31,3 +31,7 @@ class EventHasBookingsError(DomainError):
 
 class EventNotFoundError(DomainError):
     """The requested event does not exist."""
+
+
+class InsufficientSeatsError(DomainError):
+    """Requested ticket count exceeds the event's remaining availability."""
