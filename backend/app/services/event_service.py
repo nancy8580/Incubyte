@@ -92,6 +92,13 @@ class EventService:
                 "Cannot delete an event that has booking history"
             ) from error
 
+    def add_seats(self, session: Session, event_id: int, seats: int) -> Event:
+        """Increase event capacity or report that the event does not exist."""
+        event = self.event_repository.add_seats(session, event_id, seats)
+        if event is None:
+            raise EventNotFoundError("Event not found")
+        return event
+
     @staticmethod
     def _apply_payload(event: Event, payload: EventCreateRequest | EventUpdateRequest) -> Event:
         """Apply the same normalized fields for create and full PUT update."""

@@ -38,7 +38,10 @@ Deletion returns a conflict when an event has booking history.
 `to`, `min_price`, and `max_price` filters; supplied filters are combined.
 Authenticated users can book tickets with `POST /api/events/{id}/book` and a
 JSON body such as `{"tickets": 2}`. `GET /api/bookings/me` returns the
-signed-in user's booking history, newest first.
+signed-in user's booking history, newest first. `POST /api/bookings/{id}/cancel`
+cancels the owner's booking before the event starts and restores its seats.
+Administrators can increase capacity with `POST /api/events/{id}/add-seats`
+and a JSON body such as `{"seats": 10}`.
 
 Run the backend tests from the repository root:
 

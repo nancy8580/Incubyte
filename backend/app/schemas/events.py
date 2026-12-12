@@ -43,6 +43,14 @@ class EventUpdateRequest(EventFields):
     """Validated body for replacing an event with PUT."""
 
 
+class AddSeatsRequest(BaseModel):
+    """Validated positive integer quantity for event capacity increases."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    seats: int = Field(gt=0, strict=True)
+
+
 class EventResponse(BaseModel):
     """Public representation of an event."""
 

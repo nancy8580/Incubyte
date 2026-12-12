@@ -10,6 +10,7 @@ from app.core.database import get_db_session
 from app.models import User
 from app.schemas.bookings import BookingCreateRequest, BookingResponse
 from app.schemas.events import (
+    AddSeatsRequest,
     EventCreateRequest,
     EventResponse,
     EventSearchParams,
@@ -72,6 +73,17 @@ def delete_event(
     """Delete an event only when its booking history is empty."""
     event_service.delete(session, event_id)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/{event_id}/add-seats", response_model=EventResponse)
+def add_event_seats(
+    event_id: int,
+    payload: AddSeatsRequest,
+    _admin: Annotated[User, Depends(require_admin)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> EventResponse:
+    """Increase available event seats for an administrator."""
+    return event_service.add_seats(session, event_id, payload.seats)
 
 
 @router.post(

@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import exists, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -96,3 +96,23 @@ class EventRepository:
         except IntegrityError:
             session.rollback()
             raise
+
+    @staticmethod
+    def add_seats(session: Session, event_id: int, seats: int) -> Event | None:
+        """Atomically increase capacity and return the updated event."""
+        statement = (
+            update(Event)
+            .where(Event.id == event_id)
+            .values(seats_available=Event.seats_available + seats)
+        )
+        result = session.execute(statement)
+        if result.rowcount != 1:
+            session.rollback()
+            return None
+        event = session.get(Event, event_id)
+        if event is None:
+            session.rollback()
+            return None
+        session.commit()
+        session.refresh(event)
+        return event
