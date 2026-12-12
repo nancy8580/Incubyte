@@ -31,15 +31,7 @@ class EventService:
         event_code = payload.event_code.strip()
         if self.event_repository.get_by_code(session, event_code) is not None:
             raise DuplicateEventCodeError("An event with this event code already exists")
-        event = Event(
-            event_code=event_code,
-            name=payload.name.strip(),
-            venue=payload.venue.strip(),
-            category=payload.category,
-            starts_at=payload.starts_at.astimezone(timezone.utc),
-            ticket_price=payload.ticket_price,
-            seats_available=payload.seats_available,
-        )
+        event = self._apply_payload(Event(), payload)
         try:
             return self.event_repository.create(session, event)
         except IntegrityError as error:
@@ -63,13 +55,7 @@ class EventService:
         if existing is not None and existing.id != event.id:
             raise DuplicateEventCodeError("An event with this event code already exists")
 
-        event.event_code = event_code
-        event.name = payload.name.strip()
-        event.venue = payload.venue.strip()
-        event.category = payload.category
-        event.starts_at = payload.starts_at.astimezone(timezone.utc)
-        event.ticket_price = payload.ticket_price
-        event.seats_available = payload.seats_available
+        self._apply_payload(event, payload)
         try:
             return self.event_repository.update(session, event)
         except IntegrityError as error:
@@ -93,3 +79,15 @@ class EventService:
             raise EventHasBookingsError(
                 "Cannot delete an event that has booking history"
             ) from error
+
+    @staticmethod
+    def _apply_payload(event: Event, payload: EventCreateRequest | EventUpdateRequest) -> Event:
+        """Apply the same normalized fields for create and full PUT update."""
+        event.event_code = payload.event_code.strip()
+        event.name = payload.name.strip()
+        event.venue = payload.venue.strip()
+        event.category = payload.category
+        event.starts_at = payload.starts_at.astimezone(timezone.utc)
+        event.ticket_price = payload.ticket_price
+        event.seats_available = payload.seats_available
+        return event
