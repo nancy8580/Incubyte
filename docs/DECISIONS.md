@@ -196,3 +196,80 @@ Private records for implementation choices. Add one entry per significant decisi
 **Trade-offs:** Case-insensitive substring search generally cannot use a plain B-tree index and may scan names/venues as the table grows. If the dataset grows, add a measured search index (such as PostgreSQL trigram or SQLite FTS) behind the same repository contract.
 
 **Where in code:** `backend/app/schemas/events.py` (`EventSearchParams` range validation), `backend/app/repositories/event_repository.py` (query predicates/order), `backend/app/services/event_service.py`, `backend/app/api/events.py`, and `backend/tests/test_event_search.py`.
+
+## D-011 — Concurrency-safe seat reservation
+
+**Context:** Two booking requests can arrive together while only one seat remains. A read/check/write sequence can let both requests observe that seat before either stores its decrement.
+
+**Options:**
+1. Check availability in application code, then write the new count.
+2. Lock the event row with `SELECT ... FOR UPDATE` while checking and booking.
+3. Add a version column and use optimistic concurrency with retries.
+4. Execute one conditional `UPDATE` that decrements only when `seats_available >= requested_tickets`, then check that exactly one row was affected.
+
+**Decision:** Use option 4. In the same transaction, issue an atomic conditional update with event ID, UTC start-time, and available-seat predicates. Require `rowcount == 1`; otherwise read current event state to distinguish not found, already started, or insufficient seats. After a successful update, read the locked row's current ticket price, insert the booking snapshot, and commit both changes together.
+
+**Why:** The database evaluates the condition and decrement as one write, so competing requests cannot both claim the same remaining seat. SQLite serializes its writes and PostgreSQL protects the updated row until transaction commit, while both support the conditional update and affected-row check. If inserting the booking fails, the transaction rollback restores the seat count.
+
+**Why not the others:** Application-only checks race because separate requests can both read the same count. `FOR UPDATE` works for PostgreSQL but SQLite does not provide equivalent row locks, so local tests would not exercise the same protection. A version column can work but requires a migration, conflict responses/retries, and extra state when a conditional seat update already expresses the invariant directly.
+
+**Trade-offs:** A zero-row update requires a follow-up read to return a useful error. Under heavy contention, losers may wait on the database write lock before receiving that response.
+
+**Where in code:** `backend/app/repositories/booking_repository.py` (conditional update and rowcount), `backend/app/services/booking_service.py` (failure classification/orchestration), and the concurrent last-seat test in `backend/tests/test_bookings.py`.
+
+## D-012 — Cancellation ownership and seat restoration
+
+**Context:** A user may cancel only their own confirmed booking before the event starts. Cancellation must return seats once even if duplicate requests arrive together.
+
+**Options:**
+1. Return 403 when a booking exists but belongs to someone else.
+2. Return the same 404 used for a missing booking.
+3. Load/check status in application code, then update booking and seats separately.
+4. Atomically transition a confirmed owned booking to cancelled while its event is future, then restore seats in the same transaction.
+
+**Decision:** Use 404 for both unknown and non-owned booking IDs so clients cannot probe another user's booking IDs. Use 409 for an already-cancelled booking or a booking whose event has started. The repository performs a conditional booking UPDATE on ID, owner, confirmed status, and future-event predicate; only if one row changes does it increment the event's seats and commit both changes together.
+
+**Why:** The database state transition makes concurrent cancel requests single-winner; the transaction prevents a cancelled booking without restored seats or restored seats without a cancelled booking. The status condition makes repeat cancellation return a conflict without incrementing availability again.
+
+**Why not the others:** 403 confirms that another user's booking exists, which leaks ownership information. Separate application check/update permits two requests to both return seats. A naive SQL update without owner/status/time conditions can cancel the wrong booking or repeat a seat restoration.
+
+**Trade-offs:** A legitimate user also receives 404 for a mistyped ID, and must distinguish only from their own booking list. Database contention can delay the losing concurrent request until the winning transaction commits.
+
+**Where in code:** `backend/app/api/bookings.py`, `backend/app/services/booking_service.py`, `backend/app/repositories/booking_repository.py`, central domain error mapping, and cancellation tests.
+
+## D-013 — Atomic event capacity increases
+
+**Context:** Administrators can add seats while other administrators may be changing the same event at the same time.
+
+**Options:**
+1. Read the current capacity in Python, add the requested count, and write the result.
+2. Use one SQL arithmetic UPDATE that adds the requested count to the stored value.
+
+**Decision:** Use the arithmetic UPDATE in `EventRepository.add_seats()` and return the refreshed event. A missing target is reported as 404; the request schema requires a strict positive integer.
+
+**Why:** The database applies each increment to the latest stored value, so overlapping requests do not overwrite one another. This is also a small, portable operation supported by SQLite and PostgreSQL.
+
+**Why not the others:** Read/modify/write in Python can lose one increment when concurrent requests both read the same starting capacity.
+
+**Trade-offs:** This endpoint only increases capacity; reducing seats needs a separate rule that accounts for already-confirmed bookings.
+
+**Where in code:** `backend/app/schemas/events.py` (`AddSeatsRequest`), `backend/app/api/events.py`, `backend/app/services/event_service.py`, `backend/app/repositories/event_repository.py`, and `backend/tests/test_add_seats.py`.
+
+## D-014 — Require an explicit JWT signing secret
+
+**Context:** A predictable fallback signing secret would let anyone who knows the default mint valid tokens if deployment configuration is missing.
+
+**Options:**
+1. Keep a documented development-only fallback string.
+2. Require `SECRET_KEY` from environment or `.env` and reject values shorter than 32 characters.
+3. Generate a random key automatically on each process start.
+
+**Decision:** Require an explicit secret of at least 32 characters. The example environment file contains a placeholder that must be replaced with a random value.
+
+**Why:** Misconfiguration now fails at startup instead of silently weakening token signatures. A stable explicit value also preserves tokens across process restarts.
+
+**Why not the others:** A fixed fallback is predictable. A per-start generated key invalidates every user's token after restart and conceals missing deployment configuration.
+
+**Trade-offs:** First-time setup requires generating a secret before starting the API; local tests provide their own test-only secret.
+
+**Where in code:** `backend/app/core/config.py`, `.env.example`, and `backend/tests/test_config.py`.
