@@ -26,28 +26,45 @@ class BookingService:
         self.booking_repository = booking_repository
 
     def book(self, session: Session, event_id: int, user_id: int, tickets: int) -> Booking:
-        """Decrease available seats and persist one confirmed booking."""
-        event = self.event_repository.get_by_id(session, event_id)
-        if event is None:
-            raise EventNotFoundError("Event not found")
-        if event.starts_at <= datetime.now(timezone.utc):
-            raise EventAlreadyStartedError(
-                "This event is in the past or has already started and cannot be booked"
-            )
-        if tickets > event.seats_available:
-            raise InsufficientSeatsError(
-                f"Only {event.seats_available} tickets are currently available"
-            )
+        """Atomically claim seats, then persist their price snapshot and booking."""
+        booked_at = datetime.now(timezone.utc)
+        affected_rows = self.booking_repository.decrement_seats_if_available(
+            session,
+            event_id,
+            tickets,
+            booked_at,
+        )
+        if affected_rows != 1:
+            self._raise_reservation_failure(session, event_id, tickets, booked_at)
 
-        unit_price = event.ticket_price
-        event.seats_available -= tickets
+        unit_price = self.booking_repository.get_current_ticket_price(session, event_id)
         booking = Booking(
             user_id=user_id,
-            event_id=event.id,
+            event_id=event_id,
             tickets=tickets,
             unit_price_snapshot=unit_price,
             total_price=unit_price * tickets,
-            booked_at=datetime.now(timezone.utc),
+            booked_at=booked_at,
             status=BookingStatus.CONFIRMED,
         )
         return self.booking_repository.create(session, booking)
+
+    def _raise_reservation_failure(
+        self,
+        session: Session,
+        event_id: int,
+        tickets: int,
+        now: datetime,
+    ) -> None:
+        """Explain a zero-row conditional update using the current event state."""
+        event = self.event_repository.get_by_id(session, event_id)
+        if event is None:
+            raise EventNotFoundError("Event not found")
+        if event.starts_at <= now:
+            raise EventAlreadyStartedError(
+                "This event is in the past or has already started and cannot be booked"
+            )
+        raise InsufficientSeatsError(
+            f"Only {event.seats_available} tickets are currently available; "
+            f"cannot book {tickets}"
+        )
