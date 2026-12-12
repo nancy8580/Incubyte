@@ -2,13 +2,18 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user, require_admin
 from app.core.database import get_db_session
 from app.models import User
-from app.schemas.events import EventCreateRequest, EventResponse, EventUpdateRequest
+from app.schemas.events import (
+    EventCreateRequest,
+    EventResponse,
+    EventSearchParams,
+    EventUpdateRequest,
+)
 from app.services.event_service import EventService
 
 router = APIRouter(prefix="/api/events", tags=["events"])
@@ -22,6 +27,16 @@ def list_events(
 ) -> list[EventResponse]:
     """List upcoming events in start-time order for any signed-in user."""
     return event_service.list_upcoming(session)
+
+
+@router.get("/search", response_model=list[EventResponse])
+def search_events(
+    filters: Annotated[EventSearchParams, Query()],
+    _current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> list[EventResponse]:
+    """Search upcoming events with any combination of supported filters."""
+    return event_service.search_upcoming(session, filters)
 
 
 @router.post("", response_model=EventResponse, status_code=status.HTTP_201_CREATED)

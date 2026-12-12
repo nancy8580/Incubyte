@@ -34,6 +34,8 @@ The event API currently supports authenticated upcoming-event listing at
 `GET /api/events` and admin-only create/update/delete at
 `POST /api/events`, `PUT /api/events/{id}`, and `DELETE /api/events/{id}`.
 Deletion returns a conflict when an event has booking history.
+`GET /api/events/search` accepts optional `name`, `venue`, `category`, `from`,
+`to`, `min_price`, and `max_price` filters; supplied filters are combined.
 
 Run the backend tests from the repository root:
 

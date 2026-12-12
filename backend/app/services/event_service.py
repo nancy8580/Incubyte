@@ -12,7 +12,7 @@ from app.domain.exceptions import (
 )
 from app.models import Event
 from app.repositories.event_repository import EventRepository
-from app.schemas.events import EventCreateRequest, EventUpdateRequest
+from app.schemas.events import EventCreateRequest, EventSearchParams, EventUpdateRequest
 
 
 class EventService:
@@ -25,6 +25,18 @@ class EventService:
     def list_upcoming(self, session: Session) -> list[Event]:
         """List only events whose start instant is strictly in the future."""
         return self.event_repository.list_upcoming(session, datetime.now(timezone.utc))
+
+    def search_upcoming(
+        self,
+        session: Session,
+        filters: EventSearchParams,
+    ) -> list[Event]:
+        """Search future events with validated optional filters."""
+        return self.event_repository.search_upcoming(
+            session,
+            filters,
+            datetime.now(timezone.utc),
+        )
 
     def create(self, session: Session, payload: EventCreateRequest) -> Event:
         """Create an event and translate uniqueness conflicts to a domain error."""

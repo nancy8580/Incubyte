@@ -2,11 +2,12 @@
 
 from datetime import datetime
 
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import Booking, Event
+from app.schemas.events import EventSearchParams
 
 
 class EventRepository:
@@ -16,6 +17,35 @@ class EventRepository:
     def list_upcoming(session: Session, now: datetime) -> list[Event]:
         """Return events strictly after now in chronological order."""
         statement = select(Event).where(Event.starts_at > now).order_by(Event.starts_at.asc())
+        return list(session.scalars(statement).all())
+
+    @staticmethod
+    def search_upcoming(
+        session: Session,
+        filters: EventSearchParams,
+        now: datetime,
+    ) -> list[Event]:
+        """Add bound SQL predicates for each supplied search filter."""
+        statement = select(Event).where(Event.starts_at > now)
+        if filters.name is not None:
+            statement = statement.where(
+                func.lower(Event.name).contains(filters.name.lower(), autoescape=True)
+            )
+        if filters.venue is not None:
+            statement = statement.where(
+                func.lower(Event.venue).contains(filters.venue.lower(), autoescape=True)
+            )
+        if filters.category is not None:
+            statement = statement.where(Event.category == filters.category)
+        if filters.from_datetime is not None:
+            statement = statement.where(Event.starts_at >= filters.from_datetime)
+        if filters.to_datetime is not None:
+            statement = statement.where(Event.starts_at <= filters.to_datetime)
+        if filters.min_price is not None:
+            statement = statement.where(Event.ticket_price >= filters.min_price)
+        if filters.max_price is not None:
+            statement = statement.where(Event.ticket_price <= filters.max_price)
+        statement = statement.order_by(Event.starts_at.asc())
         return list(session.scalars(statement).all())
 
     @staticmethod
