@@ -35,3 +35,7 @@ class EventNotFoundError(DomainError):
 
 class InsufficientSeatsError(DomainError):
     """Requested ticket count exceeds the event's remaining availability."""
+
+
+class EventAlreadyStartedError(DomainError):
+    """An event start instant has passed and ticket booking is no longer allowed."""

@@ -2,7 +2,11 @@
 
 from datetime import datetime, timezone
 
-from app.domain.exceptions import EventNotFoundError, InsufficientSeatsError
+from app.domain.exceptions import (
+    EventAlreadyStartedError,
+    EventNotFoundError,
+    InsufficientSeatsError,
+)
 from app.models import Booking, BookingStatus
 from app.repositories.booking_repository import BookingRepository
 from app.repositories.event_repository import EventRepository
@@ -26,6 +30,10 @@ class BookingService:
         event = self.event_repository.get_by_id(session, event_id)
         if event is None:
             raise EventNotFoundError("Event not found")
+        if event.starts_at <= datetime.now(timezone.utc):
+            raise EventAlreadyStartedError(
+                "This event is in the past or has already started and cannot be booked"
+            )
         if tickets > event.seats_available:
             raise InsufficientSeatsError(
                 f"Only {event.seats_available} tickets are currently available"

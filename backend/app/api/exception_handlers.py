@@ -8,6 +8,7 @@ from app.domain.exceptions import (
     AuthenticationRequiredError,
     DuplicateEmailError,
     DuplicateEventCodeError,
+    EventAlreadyStartedError,
     EventHasBookingsError,
     EventNotFoundError,
     InsufficientSeatsError,
@@ -48,5 +49,11 @@ def register_exception_handlers(application: FastAPI) -> None:
     @application.exception_handler(InsufficientSeatsError)
     async def insufficient_seats_handler(
         request: Request, error: InsufficientSeatsError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(error)})
+
+    @application.exception_handler(EventAlreadyStartedError)
+    async def event_started_handler(
+        request: Request, error: EventAlreadyStartedError
     ) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(error)})
