@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
@@ -80,3 +80,21 @@ def test_booking_requires_authentication(client, event_factory):
     )
 
     assert response.status_code == 401
+
+
+def test_past_event_cannot_be_booked_and_seats_remain_unchanged(
+    client, db_session: Session, event_factory, user_factory
+):
+    event = event_factory(
+        starts_at=datetime.now(timezone.utc) - timedelta(minutes=1),
+        seats_available=5,
+    )
+    user = user_factory()
+    starting_seats = _available_seats(db_session, event.id)
+
+    response = _book(client, event.id, user, 1)
+
+    assert response.status_code == 409
+    assert "past" in response.json()["detail"].lower()
+    assert _available_seats(db_session, event.id) == starting_seats
+    assert db_session.scalar(select(Booking).where(Booking.event_id == event.id)) is None
