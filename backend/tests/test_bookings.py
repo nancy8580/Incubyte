@@ -98,3 +98,37 @@ def test_past_event_cannot_be_booked_and_seats_remain_unchanged(
     assert "past" in response.json()["detail"].lower()
     assert _available_seats(db_session, event.id) == starting_seats
     assert db_session.scalar(select(Booking).where(Booking.event_id == event.id)) is None
+
+
+def test_booking_persists_owner_event_price_snapshot_time_and_confirmed_status(
+    client, db_session: Session, event_factory, user_factory
+):
+    event = event_factory(
+        ticket_price=Decimal("12.50"),
+        seats_available=5,
+    )
+    user = user_factory()
+    before_booking = datetime.now(timezone.utc)
+
+    response = _book(client, event.id, user, 3)
+
+    after_booking = datetime.now(timezone.utc)
+    assert response.status_code == 201
+    booking = db_session.scalar(select(Booking).where(Booking.event_id == event.id))
+    assert booking is not None
+    assert booking.user_id == user.id
+    assert booking.event_id == event.id
+    assert booking.tickets == 3
+    assert booking.unit_price_snapshot == Decimal("12.50")
+    assert booking.total_price == Decimal("37.50")
+    assert before_booking <= booking.booked_at <= after_booking
+    assert booking.booked_at.utcoffset().total_seconds() == 0
+    assert booking.status.value == "confirmed"
+
+    event = db_session.get(Event, event.id)
+    event.ticket_price = Decimal("99.00")
+    db_session.commit()
+    db_session.refresh(booking)
+
+    assert booking.unit_price_snapshot == Decimal("12.50")
+    assert booking.total_price == Decimal("37.50")

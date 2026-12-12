@@ -4,7 +4,7 @@
 
 Command (run from `backend/`): `python -m pytest -q`
 
-Latest result: **58 passed**. The suite covers the health route, event-code
+Latest result: **59 passed**. The suite covers the health route, event-code
 uniqueness, decimal prices, UTC-aware datetimes, booking snapshots and status,
 positive ticket counts, allowed event categories, SQLite foreign-key
 restrictions, password hashing, registration and login validation, JWT
@@ -15,6 +15,9 @@ boundaries, combined filters, authentication, and inverted-range rejection.
 Initial booking tests verify whole positive ticket counts, reject counts above
 availability without changing seats, confirm valid requests decrement seats,
 and reject past events without changing seats.
+Booking persistence tests verify owner, event, ticket count, exact total, UTC
+booking time, confirmed status, and that later event price changes do not alter
+the booking snapshot.
 
 pytest reports one upstream Starlette deprecation warning about using HTTPX's
 TestClient backend. It does not affect the result; the suite remains green.
