@@ -13,6 +13,13 @@ class Settings(BaseSettings):
 
     database_url: str = f"sqlite:///{(PROJECT_ROOT / 'backend' / 'event_ticketing.db').as_posix()}"
     secret_key: str = "development-only-change-me"
+    access_token_expire_minutes: int = 30
+    admin_emails: str = ""
+
+    def is_admin_email(self, email: str) -> bool:
+        """Check normalized email against comma-separated deployment allowlist."""
+        configured = {entry.strip().lower() for entry in self.admin_emails.split(",")}
+        return email.strip().lower() in configured
 
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",

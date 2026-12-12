@@ -16,7 +16,7 @@ from app.core.database import build_engine, build_session_factory
 from app.main import create_app
 from app.models import Base, Event, EventCategory, User, UserRole
 
-TEST_SECRET_KEY = "test-only-secret-key"
+TEST_SECRET_KEY = "test-only-secret-key-for-auth-tests-123456"
 
 
 @pytest.fixture(scope="session")

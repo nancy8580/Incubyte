@@ -1,13 +1,17 @@
 # Test Report
 
-## Backend foundation
+## Backend foundation and authentication
 
 Command (run from `backend/`): `python -m pytest -q`
 
-Latest result: **8 passed**. The suite covers the health route, event-code
+Latest result: **20 passed**. The suite covers the health route, event-code
 uniqueness, decimal prices, UTC-aware datetimes, booking snapshots and status,
 positive ticket counts, allowed event categories, SQLite foreign-key
-restrictions, and user/admin factory roles.
+restrictions, password hashing, registration and login validation, JWT
+authentication failures, and admin authorization/provisioning.
+
+pytest reports one upstream Starlette deprecation warning about using HTTPX's
+TestClient backend. It does not affect the result; the suite remains green.
 
 Alembic upgrade and downgrade both completed on a separate temporary SQLite
 database. `alembic check` reported no model/migration differences after upgrade.

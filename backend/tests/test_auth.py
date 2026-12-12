@@ -12,7 +12,7 @@ from app.core.config import Settings
 from app.main import create_app
 from app.models import User
 
-TEST_SECRET_KEY = "test-only-secret-key"
+TEST_SECRET_KEY = "test-only-secret-key-for-auth-tests-123456"
 
 
 def _add_auth_probe_routes(client: TestClient) -> None:
@@ -29,7 +29,7 @@ def _add_auth_probe_routes(client: TestClient) -> None:
     client.app.add_api_route("/test/admin", admin_probe, methods=["GET"])
 
 
-def _register(client: TestClient, email: str = "ada@example.test") -> dict:
+def _register(client: TestClient, email: str = "ada@example.com") -> dict:
     response = client.post(
         "/api/auth/register",
         json={"email": email, "password": "correct-horse-72"},
@@ -41,16 +41,16 @@ def _register(client: TestClient, email: str = "ada@example.test") -> dict:
 def test_register_hashes_password_and_returns_public_user(client, db_session: Session):
     response = client.post(
         "/api/auth/register",
-        json={"email": "Ada@example.test", "password": "correct-horse-72"},
+        json={"email": "Ada@example.com", "password": "correct-horse-72"},
     )
 
     assert response.status_code == 201
     assert response.json() == {
         "id": 1,
-        "email": "ada@example.test",
+        "email": "ada@example.com",
         "role": "user",
     }
-    stored_user = db_session.scalar(select(User).where(User.email == "ada@example.test"))
+    stored_user = db_session.scalar(select(User).where(User.email == "ada@example.com"))
     assert stored_user is not None
     assert stored_user.password_hash != "correct-horse-72"
     assert bcrypt.checkpw(
@@ -59,11 +59,11 @@ def test_register_hashes_password_and_returns_public_user(client, db_session: Se
 
 
 def test_register_rejects_duplicate_email_case_insensitively(client):
-    _register(client, "ada@example.test")
+    _register(client, "ada@example.com")
 
     response = client.post(
         "/api/auth/register",
-        json={"email": "ADA@example.test", "password": "correct-horse-72"},
+        json={"email": "ADA@example.com", "password": "correct-horse-72"},
     )
 
     assert response.status_code == 409
@@ -73,7 +73,7 @@ def test_register_rejects_duplicate_email_case_insensitively(client):
     "payload",
     [
         {"email": "not-an-email", "password": "correct-horse-72"},
-        {"email": "ada@example.test", "password": "short"},
+        {"email": "ada@example.com", "password": "short"},
     ],
 )
 def test_register_rejects_invalid_email_or_weak_password(client, payload):
@@ -86,7 +86,7 @@ def test_register_rejects_role_self_assignment(client):
     response = client.post(
         "/api/auth/register",
         json={
-            "email": "ada@example.test",
+            "email": "ada@example.com",
             "password": "correct-horse-72",
             "role": "admin",
         },
@@ -101,7 +101,7 @@ def test_login_returns_jwt_and_token_authenticates_current_user(client):
 
     response = client.post(
         "/api/auth/login",
-        json={"email": "ada@example.test", "password": "correct-horse-72"},
+        json={"email": "ada@example.com", "password": "correct-horse-72"},
     )
     assert response.status_code == 200
     token_response = response.json()
@@ -113,7 +113,7 @@ def test_login_returns_jwt_and_token_authenticates_current_user(client):
         headers={"Authorization": f"Bearer {token_response['access_token']}"},
     )
     assert protected_response.status_code == 200
-    assert protected_response.json() == {"email": "ada@example.test", "role": "user"}
+    assert protected_response.json() == {"email": "ada@example.com", "role": "user"}
 
 
 def test_login_rejects_wrong_password(client):
@@ -121,7 +121,7 @@ def test_login_rejects_wrong_password(client):
 
     response = client.post(
         "/api/auth/login",
-        json={"email": "ada@example.test", "password": "wrong-password"},
+        json={"email": "ada@example.com", "password": "wrong-password"},
     )
 
     assert response.status_code == 401
@@ -161,7 +161,7 @@ def test_non_admin_cannot_access_admin_route(client):
     _add_auth_probe_routes(client)
     token_response = client.post(
         "/api/auth/login",
-        json={"email": "ada@example.test", "password": "correct-horse-72"},
+        json={"email": "ada@example.com", "password": "correct-horse-72"},
     ).json()
 
     response = client.get(
@@ -177,14 +177,14 @@ def test_admin_email_allowlist_assigns_admin_role(test_database_url, db_session)
         Settings(
             database_url=test_database_url,
             secret_key=TEST_SECRET_KEY,
-            admin_emails="events-admin@example.test",
+            admin_emails="events-admin@example.com",
         )
     )
     with TestClient(admin_app) as admin_client:
         response = admin_client.post(
             "/api/auth/register",
             json={
-                "email": "events-admin@example.test",
+                "email": "events-admin@example.com",
                 "password": "correct-horse-72",
             },
         )

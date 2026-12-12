@@ -5,10 +5,11 @@ A full-stack event ticket booking app built test-first for the Incubyte TDD kata
 - **Backend:** Python, FastAPI, SQLAlchemy, Alembic, SQLite (Postgres-ready)
 - **Frontend:** React, Vite, Tailwind CSS
 
-## Backend foundation (current)
+## Backend foundation and authentication (current)
 
-The backend currently contains the app factory, `/health`, SQLAlchemy models,
-and the initial Alembic migration. Business endpoints are not implemented yet.
+The backend contains the app factory, `/health`, SQLAlchemy models, the initial
+Alembic migration, and register/login endpoints with bcrypt password hashes and
+JWT bearer authentication. Admin emails are provisioned through `ADMIN_EMAILS`.
 
 ### Setup and run (PowerShell)
 
@@ -19,11 +20,15 @@ py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r backend\requirements.txt
 Copy-Item .env.example .env
+# Edit .env: set a private SECRET_KEY and add intended admin emails to ADMIN_EMAILS.
 python -m alembic -c backend\alembic.ini upgrade head
 python -m uvicorn app.main:create_app --factory --app-dir backend --reload
 ```
 
 The API health check is available at `http://127.0.0.1:8000/health`.
+Authentication endpoints are `POST /api/auth/register` and
+`POST /api/auth/login`. The login response contains an `access_token` and
+`token_type: bearer`.
 
 Run the backend tests from the repository root:
 
