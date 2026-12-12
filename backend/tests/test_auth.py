@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.main import create_app
 from app.models import User
+from app.security import create_access_token
 
 TEST_SECRET_KEY = "test-only-secret-key-for-auth-tests-123456"
 
@@ -134,6 +135,18 @@ def test_protected_route_rejects_missing_bearer_token(client):
     response = client.get("/test/current-user")
 
     assert response.status_code == 401
+
+
+def test_protected_route_rejects_token_for_deleted_or_unknown_user(client):
+    _add_auth_probe_routes(client)
+    token = create_access_token(999999, TEST_SECRET_KEY)
+
+    response = client.get(
+        "/test/current-user", headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid or expired bearer token"
 
 
 @pytest.mark.parametrize("token_kind", ["expired", "garbage"])

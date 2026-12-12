@@ -5,10 +5,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from sqlalchemy import event as sqlalchemy_event
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Booking, Event, User
+from app.models import Booking, BookingStatus, Event, User
+from app.repositories.booking_repository import BookingRepository
 from app.security import create_access_token
 
 TEST_SECRET_KEY = "test-only-secret-key-for-auth-tests-123456"
@@ -194,3 +196,31 @@ def test_concurrent_requests_cannot_book_the_same_last_seat(
     bookings = list(db_session.scalars(select(Booking).where(Booking.event_id == event.id)))
     assert len(bookings) == 1
     assert sum(booking.tickets for booking in bookings) == 1
+
+
+def test_failed_booking_insert_rolls_back_the_seat_decrement(
+    db_session: Session, event_factory
+):
+    event = event_factory(seats_available=5)
+    repository = BookingRepository()
+    repository.decrement_seats_if_available(
+        db_session,
+        event.id,
+        tickets=2,
+        now=datetime.now(timezone.utc),
+    )
+    invalid_booking = Booking(
+        user_id=999999,
+        event_id=event.id,
+        tickets=2,
+        unit_price_snapshot=Decimal("25.00"),
+        total_price=Decimal("50.00"),
+        booked_at=datetime.now(timezone.utc),
+        status=BookingStatus.CONFIRMED,
+    )
+
+    with pytest.raises(IntegrityError):
+        repository.create(db_session, invalid_booking)
+
+    db_session.refresh(event)
+    assert event.seats_available == 5
