@@ -7,6 +7,9 @@ from app.domain.exceptions import (
     AdministratorRequiredError,
     AuthenticationRequiredError,
     DuplicateEmailError,
+    DuplicateEventCodeError,
+    EventHasBookingsError,
+    EventNotFoundError,
     InvalidCredentialsError,
 )
 
@@ -31,3 +34,12 @@ def register_exception_handlers(application: FastAPI) -> None:
         request: Request, error: AdministratorRequiredError
     ) -> JSONResponse:
         return JSONResponse(status_code=403, content={"detail": str(error)})
+
+    @application.exception_handler(DuplicateEventCodeError)
+    @application.exception_handler(EventHasBookingsError)
+    async def event_conflict_handler(request: Request, error: Exception) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(error)})
+
+    @application.exception_handler(EventNotFoundError)
+    async def event_not_found_handler(request: Request, error: EventNotFoundError) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(error)})

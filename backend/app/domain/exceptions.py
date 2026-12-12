@@ -19,3 +19,15 @@ class AuthenticationRequiredError(DomainError):
 
 class AdministratorRequiredError(DomainError):
     """A valid user lacks the administrator role required by the route."""
+
+
+class DuplicateEventCodeError(DomainError):
+    """An event create/update would reuse another event's code."""
+
+
+class EventHasBookingsError(DomainError):
+    """An event with retained booking history cannot be deleted."""
+
+
+class EventNotFoundError(DomainError):
+    """The requested event does not exist."""

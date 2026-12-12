@@ -51,7 +51,7 @@ def test_admin_can_create_event(client, admin_factory):
 
     assert response.status_code == 201
     assert response.json()["event_code"] == "EVT-100"
-    assert response.json()["ticket_price"] == 125.5
+    assert response.json()["ticket_price"] == "125.50"
 
 
 def test_non_admin_cannot_create_update_or_delete_events(client, user_factory, admin_factory):
@@ -155,7 +155,7 @@ def test_admin_can_update_event(client, admin_factory):
 
     assert response.status_code == 200
     assert response.json()["name"] == "Updated conference"
-    assert response.json()["ticket_price"] == 150.0
+    assert response.json()["ticket_price"] == "150.00"
 
 
 def test_authenticated_event_list_contains_only_upcoming_sorted_events(

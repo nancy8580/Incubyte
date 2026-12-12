@@ -1,0 +1,68 @@
+"""Database queries and transactions for events."""
+
+from datetime import datetime
+
+from sqlalchemy import exists, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.models import Booking, Event
+
+
+class EventRepository:
+    """Read and persist event rows without applying business policy."""
+
+    @staticmethod
+    def list_upcoming(session: Session, now: datetime) -> list[Event]:
+        """Return events strictly after now in chronological order."""
+        statement = select(Event).where(Event.starts_at > now).order_by(Event.starts_at.asc())
+        return list(session.scalars(statement).all())
+
+    @staticmethod
+    def get_by_id(session: Session, event_id: int) -> Event | None:
+        """Load one event by its primary key."""
+        return session.get(Event, event_id)
+
+    @staticmethod
+    def get_by_code(session: Session, event_code: str) -> Event | None:
+        """Find an event by its normalized, unique code."""
+        return session.scalar(select(Event).where(Event.event_code == event_code))
+
+    @staticmethod
+    def has_bookings(session: Session, event_id: int) -> bool:
+        """Check for any booking, including cancelled history."""
+        statement = select(exists().where(Booking.event_id == event_id))
+        return bool(session.scalar(statement))
+
+    @staticmethod
+    def create(session: Session, event: Event) -> Event:
+        """Insert and commit an event, leaving integrity mapping to service."""
+        session.add(event)
+        try:
+            session.commit()
+            session.refresh(event)
+        except IntegrityError:
+            session.rollback()
+            raise
+        return event
+
+    @staticmethod
+    def update(session: Session, event: Event) -> Event:
+        """Commit changes to a previously loaded event."""
+        try:
+            session.commit()
+            session.refresh(event)
+        except IntegrityError:
+            session.rollback()
+            raise
+        return event
+
+    @staticmethod
+    def delete(session: Session, event: Event) -> None:
+        """Delete one event while relying on FK restrictions as a final guard."""
+        session.delete(event)
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            raise

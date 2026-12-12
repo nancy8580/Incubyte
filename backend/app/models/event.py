@@ -37,4 +37,7 @@ class Event(Base):
     ticket_price: Mapped[Decimal] = mapped_column(Numeric(10, 2, asdecimal=True), nullable=False)
     seats_available: Mapped[int] = mapped_column(nullable=False)
 
-    bookings: Mapped[list["Booking"]] = relationship(back_populates="event")
+    bookings: Mapped[list["Booking"]] = relationship(
+        back_populates="event",
+        passive_deletes="all",
+    )

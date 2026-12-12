@@ -30,6 +30,11 @@ Authentication endpoints are `POST /api/auth/register` and
 `POST /api/auth/login`. The login response contains an `access_token` and
 `token_type: bearer`.
 
+The event API currently supports authenticated upcoming-event listing at
+`GET /api/events` and admin-only create/update/delete at
+`POST /api/events`, `PUT /api/events/{id}`, and `DELETE /api/events/{id}`.
+Deletion returns a conflict when an event has booking history.
+
 Run the backend tests from the repository root:
 
 ```powershell

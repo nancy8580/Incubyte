@@ -4,11 +4,12 @@
 
 Command (run from `backend/`): `python -m pytest -q`
 
-Latest result: **20 passed**. The suite covers the health route, event-code
+Latest result: **37 passed**. The suite covers the health route, event-code
 uniqueness, decimal prices, UTC-aware datetimes, booking snapshots and status,
 positive ticket counts, allowed event categories, SQLite foreign-key
 restrictions, password hashing, registration and login validation, JWT
-authentication failures, and admin authorization/provisioning.
+authentication failures, admin authorization/provisioning, event validation,
+upcoming sorting, duplicate-code conflicts, and booking-history deletion rules.
 
 pytest reports one upstream Starlette deprecation warning about using HTTPX's
 TestClient backend. It does not affect the result; the suite remains green.

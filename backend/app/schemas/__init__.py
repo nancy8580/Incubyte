@@ -1,1 +1,1 @@
-"""Pydantic API contracts; request/response schemas arrive with endpoints."""
+"""Pydantic API contracts for authentication and event routes."""

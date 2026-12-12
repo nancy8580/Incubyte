@@ -4,6 +4,7 @@ from fastapi import FastAPI
 
 from app.api.auth import router as auth_router
 from app.api.exception_handlers import register_exception_handlers
+from app.api.events import router as events_router
 from app.api.health import router as health_router
 from app.core.config import Settings, get_settings
 from app.core.database import build_engine, build_session_factory
@@ -19,5 +20,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.state.settings = runtime_settings
     application.include_router(health_router)
     application.include_router(auth_router)
+    application.include_router(events_router)
     register_exception_handlers(application)
     return application
