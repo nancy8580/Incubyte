@@ -6,6 +6,9 @@ from fastapi.responses import JSONResponse
 from app.domain.exceptions import (
     AdministratorRequiredError,
     AuthenticationRequiredError,
+    BookingAlreadyCancelledError,
+    BookingEventStartedError,
+    BookingNotFoundError,
     DuplicateEmailError,
     DuplicateEventCodeError,
     EventAlreadyStartedError,
@@ -55,5 +58,18 @@ def register_exception_handlers(application: FastAPI) -> None:
     @application.exception_handler(EventAlreadyStartedError)
     async def event_started_handler(
         request: Request, error: EventAlreadyStartedError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=409, content={"detail": str(error)})
+
+    @application.exception_handler(BookingNotFoundError)
+    async def booking_not_found_handler(
+        request: Request, error: BookingNotFoundError
+    ) -> JSONResponse:
+        return JSONResponse(status_code=404, content={"detail": str(error)})
+
+    @application.exception_handler(BookingAlreadyCancelledError)
+    @application.exception_handler(BookingEventStartedError)
+    async def booking_cancellation_conflict_handler(
+        request: Request, error: Exception
     ) -> JSONResponse:
         return JSONResponse(status_code=409, content={"detail": str(error)})

@@ -39,3 +39,15 @@ class InsufficientSeatsError(DomainError):
 
 class EventAlreadyStartedError(DomainError):
     """An event start instant has passed and ticket booking is no longer allowed."""
+
+
+class BookingNotFoundError(DomainError):
+    """A booking is missing or does not belong to the current user."""
+
+
+class BookingAlreadyCancelledError(DomainError):
+    """A cancelled booking cannot be cancelled or refunded again."""
+
+
+class BookingEventStartedError(DomainError):
+    """A booking can no longer be cancelled because its event has started."""

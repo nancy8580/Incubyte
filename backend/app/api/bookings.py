@@ -22,3 +22,13 @@ def list_my_bookings(
 ) -> list[BookingResponse]:
     """Return only the current user's booking history, newest first."""
     return booking_service.list_for_user(session, current_user.id)
+
+
+@router.post("/{booking_id}/cancel", response_model=BookingResponse)
+def cancel_booking(
+    booking_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
+    session: Annotated[Session, Depends(get_db_session)],
+) -> BookingResponse:
+    """Cancel one of the current user's eligible bookings."""
+    return booking_service.cancel(session, booking_id, current_user.id)

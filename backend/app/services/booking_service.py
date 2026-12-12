@@ -4,6 +4,9 @@ from datetime import datetime, timezone
 
 from app.domain.exceptions import (
     EventAlreadyStartedError,
+    BookingAlreadyCancelledError,
+    BookingEventStartedError,
+    BookingNotFoundError,
     EventNotFoundError,
     InsufficientSeatsError,
 )
@@ -52,6 +55,31 @@ class BookingService:
     def list_for_user(self, session: Session, user_id: int) -> list[Booking]:
         """List the authenticated user's bookings newest first."""
         return self.booking_repository.list_for_user(session, user_id)
+
+    def cancel(self, session: Session, booking_id: int, user_id: int) -> Booking:
+        """Cancel an owned future booking and atomically return its seats."""
+        now = datetime.now(timezone.utc)
+        booking = self.booking_repository.cancel_if_eligible(
+            session,
+            booking_id,
+            user_id,
+            now,
+        )
+        if booking is not None:
+            return booking
+
+        owned_booking = self.booking_repository.get_for_user(session, booking_id, user_id)
+        if owned_booking is None:
+            raise BookingNotFoundError("Booking not found")
+        if owned_booking.status is BookingStatus.CANCELLED:
+            raise BookingAlreadyCancelledError("Booking has already been cancelled")
+
+        event = self.event_repository.get_by_id(session, owned_booking.event_id)
+        if event is None:
+            raise BookingNotFoundError("Booking not found")
+        if event.starts_at <= now:
+            raise BookingEventStartedError("Cannot cancel a booking after its event has started")
+        raise BookingAlreadyCancelledError("Booking is no longer eligible for cancellation")
 
     def _raise_reservation_failure(
         self,

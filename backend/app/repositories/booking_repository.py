@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.models import Booking, Event
+from app.models import Booking, BookingStatus, Event
 
 
 class BookingRepository:
@@ -22,6 +22,60 @@ class BookingRepository:
             .order_by(Booking.booked_at.desc(), Booking.id.desc())
         )
         return list(session.scalars(statement).all())
+
+    @staticmethod
+    def get_for_user(session: Session, booking_id: int, user_id: int) -> Booking | None:
+        """Load a booking only when it belongs to the requesting user."""
+        statement = select(Booking).where(
+            Booking.id == booking_id,
+            Booking.user_id == user_id,
+        )
+        return session.scalar(statement)
+
+    @staticmethod
+    def cancel_if_eligible(
+        session: Session,
+        booking_id: int,
+        user_id: int,
+        now: datetime,
+    ) -> Booking | None:
+        """Transition one eligible booking and return its seats atomically."""
+        statement = (
+            update(Booking)
+            .where(
+                Booking.id == booking_id,
+                Booking.user_id == user_id,
+                Booking.status == BookingStatus.CONFIRMED,
+                Booking.event.has(Event.starts_at > now),
+            )
+            .values(status=BookingStatus.CANCELLED)
+        )
+        try:
+            result = session.execute(statement)
+            if result.rowcount != 1:
+                return None
+
+            booking = session.scalar(select(Booking).where(Booking.id == booking_id))
+            if booking is None:
+                session.rollback()
+                raise RuntimeError("Updated booking disappeared before seat restoration")
+
+            restore_seats = (
+                update(Event)
+                .where(Event.id == booking.event_id)
+                .values(seats_available=Event.seats_available + booking.tickets)
+            )
+            seat_result = session.execute(restore_seats)
+            if seat_result.rowcount != 1:
+                session.rollback()
+                raise RuntimeError("Booking event disappeared before seat restoration")
+
+            session.commit()
+            session.refresh(booking)
+        except SQLAlchemyError:
+            session.rollback()
+            raise
+        return booking
 
     @staticmethod
     def decrement_seats_if_available(
