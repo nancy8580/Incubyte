@@ -3,7 +3,7 @@
 from fastapi import FastAPI
 
 from app.api.auth import router as auth_router
-from app.api.bookings import router as bookings_router
+from app.api.bookings import event_booking_router, router as bookings_router
 from app.api.exception_handlers import register_exception_handlers
 from app.api.events import router as events_router
 from app.api.health import router as health_router
@@ -22,6 +22,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(health_router)
     application.include_router(auth_router)
     application.include_router(bookings_router)
+    application.include_router(event_booking_router)
     application.include_router(events_router)
     register_exception_handlers(application)
     return application

@@ -4,7 +4,9 @@
 
 Command (run from `backend/`): `python -m pytest -q`
 
-Latest result: **79 passed**. The suite covers the health route, event-code
+Latest result: **82 passed; 94% application statement coverage**. Run from
+`backend/` with `python -m pytest tests --cov=app --cov-report=term-missing -q`.
+The suite covers the health route, event-code
 uniqueness, decimal prices, UTC-aware datetimes, booking snapshots and status,
 positive ticket counts, allowed event categories, SQLite foreign-key
 restrictions, password hashing, registration and login validation, JWT
@@ -26,6 +28,8 @@ Cancellation tests cover owner privacy, missing bookings, past events, repeat
 requests, atomic seat restoration, and concurrent cancellation attempts.
 Add-seats tests cover admin authorization, positive whole-number validation,
 missing events, capacity increases, and unchanged seats on rejected input.
+Configuration tests prove startup settings require an explicit JWT secret of at
+least 32 characters.
 
 pytest reports one upstream Starlette deprecation warning about using HTTPX's
 TestClient backend. It does not affect the result; the suite remains green.

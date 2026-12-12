@@ -5,11 +5,13 @@ A full-stack event ticket booking app built test-first for the Incubyte TDD kata
 - **Backend:** Python, FastAPI, SQLAlchemy, Alembic, SQLite (Postgres-ready)
 - **Frontend:** React, Vite, Tailwind CSS
 
-## Backend foundation and authentication (current)
+## Backend
 
-The backend contains the app factory, `/health`, SQLAlchemy models, the initial
-Alembic migration, and register/login endpoints with bcrypt password hashes and
-JWT bearer authentication. Admin emails are provisioned through `ADMIN_EMAILS`.
+The backend includes the app factory, `/health`, SQLAlchemy models and Alembic
+migrations; register/login with bcrypt password hashes and JWT bearer
+authentication; admin-provisioned event management and search; ticket booking,
+booking history, cancellation, and administrator capacity increases. Admin
+emails are provisioned through `ADMIN_EMAILS`.
 
 ### Setup and run (PowerShell)
 
@@ -42,12 +44,15 @@ signed-in user's booking history, newest first. `POST /api/bookings/{id}/cancel`
 cancels the owner's booking before the event starts and restores its seats.
 Administrators can increase capacity with `POST /api/events/{id}/add-seats`
 and a JSON body such as `{"seats": 10}`.
+Set `SECRET_KEY` in `.env` to a private random value of at least 32 characters;
+the API refuses to start with a missing or short signing key.
 
 Run the backend tests from the repository root:
 
 ```powershell
 Push-Location backend
 python -m pytest -q
+python -m pytest tests --cov=app --cov-report=term-missing -q
 Pop-Location
 ```
 
