@@ -30,7 +30,8 @@ python -m uvicorn app.main:create_app --factory --app-dir backend --reload
 The API health check is available at `http://127.0.0.1:8000/health`.
 Authentication endpoints are `POST /api/auth/register` and
 `POST /api/auth/login`. The login response contains an `access_token` and
-`token_type: bearer`.
+`token_type: bearer`; authenticated `GET /api/auth/me` returns the current
+database-backed user and role for the frontend.
 
 The event API currently supports authenticated upcoming-event listing at
 `GET /api/events` and admin-only create/update/delete at
@@ -80,6 +81,12 @@ The browser stores its bearer token in `sessionStorage`, so it survives reloads
 in the current tab and is cleared when that tab closes. JavaScript can still
 read it; an XSS flaw could steal it. Production should use HTTPS and a same-origin
 reverse proxy, or configure FastAPI CORS for the deployed frontend origin.
+
+The UI includes upcoming-event search and booking, a **My bookings** page with
+eligible cancellation, and an administrator-only **Manage events** page for
+creating, editing, deleting, and adding capacity. Run `npm ci` for a clean
+install, `npm run test:run` for the UI suite, and `npm run build` for production
+assets.
 
 ## My AI Usage
 

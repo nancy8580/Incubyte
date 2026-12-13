@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.jsx";
 import { AuthProvider } from "./auth/AuthContext.jsx";
 import { TOKEN_STORAGE_KEY } from "./api/client.js";
+import { ToastProvider } from "./components/shared/ToastProvider.jsx";
 
 describe("protected routes", () => {
   afterEach(() => {
@@ -16,9 +17,11 @@ describe("protected routes", () => {
     sessionStorage.clear();
     render(
       <MemoryRouter initialEntries={["/dashboard"]}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
       </MemoryRouter>,
     );
 
@@ -38,9 +41,11 @@ describe("protected routes", () => {
     );
     render(
       <MemoryRouter initialEntries={["/dashboard"]}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
       </MemoryRouter>,
     );
 
@@ -69,9 +74,11 @@ describe("protected routes", () => {
     );
     render(
       <MemoryRouter initialEntries={["/admin/events"]}>
-        <AuthProvider>
-          <App />
-        </AuthProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
       </MemoryRouter>,
     );
 

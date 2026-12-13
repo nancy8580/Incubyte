@@ -1,21 +1,45 @@
+import { useRef, useState } from "react";
+
+import { bookEvent } from "../api/client.js";
 import { useAuth } from "../auth/AuthContext.jsx";
+import { BookingDialog } from "../components/events/BookingDialog.jsx";
 import { FilterPanel } from "../components/events/FilterPanel.jsx";
 import { EventGrid } from "../components/events/EventGrid.jsx";
 import { AppShell } from "../components/layout/AppShell.jsx";
 import { LoadingState } from "../components/shared/LoadingState.jsx";
 import { StateMessage } from "../components/shared/StateMessage.jsx";
+import { useToast } from "../components/shared/ToastProvider.jsx";
 import { useEvents } from "../hooks/useEvents.js";
 
 export function DashboardPage() {
-  const { logout } = useAuth();
+  const { logout, user, isAdmin } = useAuth();
+  const { notify } = useToast();
   const { events, isLoading, error, search } = useEvents();
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [isBooking, setIsBooking] = useState(false);
+  const activeFilters = useRef({});
 
   function handleSearch(filters) {
+    activeFilters.current = filters;
     search(filters).catch(() => {});
   }
 
+  async function handleBooking(tickets) {
+    setIsBooking(true);
+    try {
+      await bookEvent(selectedEvent.id, tickets);
+      notify(`${tickets} ${tickets === 1 ? "ticket" : "tickets"} booked for ${selectedEvent.name}.`);
+      setSelectedEvent(null);
+      search(activeFilters.current).catch(() => {});
+    } catch (bookingError) {
+      notify(bookingError.message, "error");
+    } finally {
+      setIsBooking(false);
+    }
+  }
+
   return (
-    <AppShell onLogout={logout}>
+    <AppShell onLogout={logout} user={user} isAdmin={isAdmin}>
       <main className="dashboard-main">
         <section className="dashboard-hero">
           <div className="hero-copy">
@@ -58,9 +82,17 @@ export function DashboardPage() {
               onAction={() => search({}).catch(() => {})}
             />
           ) : null}
-          {!isLoading && !error && events.length > 0 ? <EventGrid events={events} /> : null}
+          {!isLoading && !error && events.length > 0 ? <EventGrid events={events} onBook={setSelectedEvent} /> : null}
         </section>
       </main>
+      {selectedEvent && (
+        <BookingDialog
+          event={selectedEvent}
+          isPending={isBooking}
+          onConfirm={handleBooking}
+          onClose={() => setSelectedEvent(null)}
+        />
+      )}
     </AppShell>
   );
 }

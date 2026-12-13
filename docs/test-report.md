@@ -4,8 +4,10 @@
 
 Command (run from `backend/`): `python -m pytest -q`
 
-Latest result: **84 passed; 95% application statement coverage**. Run from
-`backend/` with `python -m pytest tests --cov=app --cov-report=term-missing -q`.
+Latest result: **87 passed; 95% application statement coverage**. Run from `backend/` with
+`python -m pytest tests --cov=app --cov-report=term-missing -q` for statement
+coverage. The three current-user endpoint tests also prove authentication,
+identity, and role values returned to the frontend.
 The suite covers the health route, event-code
 uniqueness, decimal prices, UTC-aware datetimes, booking snapshots and status,
 positive ticket counts, allowed event categories, SQLite foreign-key
@@ -46,11 +48,19 @@ back against a separate temporary SQLite database.
 
 Command (run from `frontend/`): `npm run test:run`
 
-Latest result: **12 passed**. React Testing Library tests cover login validation,
+Latest result: **24 passed across 10 test files**. React Testing Library tests cover login validation,
 trimmed valid submission, and server-error display; registration password
 confirmation and submitted public fields; combinable event filters and clearing;
 bearer-token attachment, 401 logout, and query construction; redirecting an
 unauthenticated dashboard visitor to login; and redirecting an authenticated
-visitor to login after a protected request returns 401.
+visitor to login after a protected request returns 401. New component tests prove
+event booking is disabled with a reason when sold out or started, ticket counts
+must be whole and within availability, exact totals appear before booking, and
+only eligible bookings offer cancellation. App and journey tests prove normal
+users do not see admin controls, user booking/cancellation works through the UI,
+and admins can create, edit, delete, and add seats while seeing backend validation
+errors inline.
 
-`npm run build` completed successfully with Vite.
+`npm run build` completed successfully with Vite. The full backend run currently
+reports one upstream Starlette deprecation warning about HTTPX's TestClient
+backend; it does not affect test results.

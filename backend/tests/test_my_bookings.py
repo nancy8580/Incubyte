@@ -65,7 +65,10 @@ def test_my_bookings_returns_only_owner_records_newest_first(
     assert {item["user_id"] for item in response.json()} == {owner.id}
     assert response.json()[0]["event_name"] == "Latest Gathering"
     assert response.json()[0]["event_venue"] == "River Hall"
-    assert response.json()[0]["event_starts_at"] == second_event.starts_at.isoformat()
+    returned_start = datetime.fromisoformat(
+        response.json()[0]["event_starts_at"].replace("Z", "+00:00")
+    )
+    assert returned_start == second_event.starts_at
 
 
 def test_my_bookings_returns_empty_list_for_user_without_bookings(client, user_factory):

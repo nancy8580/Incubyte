@@ -5,22 +5,16 @@ import { BookingHistoryList } from "./BookingHistoryList.jsx";
 
 const future = new Date(Date.now() + 86_400_000).toISOString();
 const past = "2020-01-01T12:00:00Z";
-const eventsById = {
-  10: { id: 10, name: "Jazz by the River", starts_at: future, venue: "Riverside Hall" },
-  11: { id: 11, name: "Old Theatre Night", starts_at: past, venue: "Grand Theatre" },
-};
-
 describe("BookingHistoryList", () => {
   it("offers cancellation only for a confirmed booking before its event starts", () => {
     const bookings = [
-      { id: 1, event_id: 10, tickets: 2, total_price: "251.00", status: "confirmed" },
-      { id: 2, event_id: 11, tickets: 1, total_price: "50.00", status: "confirmed" },
-      { id: 3, event_id: 10, tickets: 1, total_price: "125.50", status: "cancelled" },
+      { id: 1, event_id: 10, event_name: "Jazz by the River", event_venue: "Riverside Hall", event_starts_at: future, tickets: 2, total_price: "251.00", status: "confirmed", booked_at: future },
+      { id: 2, event_id: 11, event_name: "Old Theatre Night", event_venue: "Grand Theatre", event_starts_at: past, tickets: 1, total_price: "50.00", status: "confirmed", booked_at: future },
+      { id: 3, event_id: 10, event_name: "Jazz by the River", event_venue: "Riverside Hall", event_starts_at: future, tickets: 1, total_price: "125.50", status: "cancelled", booked_at: future },
     ];
     render(
       <BookingHistoryList
         bookings={bookings}
-        eventsById={eventsById}
         onCancel={vi.fn()}
       />,
     );

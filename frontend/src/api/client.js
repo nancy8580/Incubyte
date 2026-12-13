@@ -54,6 +54,41 @@ export function loginAccount(credentials) {
   return apiRequest("/auth/login", { method: "POST", body: credentials });
 }
 
+export function getCurrentUser() {
+  return apiRequest("/auth/me");
+}
+
+export function listMyBookings() {
+  return apiRequest("/bookings/me");
+}
+
+export function bookEvent(eventId, tickets) {
+  return apiRequest(`/events/${eventId}/book`, { method: "POST", body: { tickets } });
+}
+
+export function cancelBooking(bookingId) {
+  return apiRequest(`/bookings/${bookingId}/cancel`, { method: "POST" });
+}
+
+export function createEvent(event) {
+  return apiRequest("/events", { method: "POST", body: event });
+}
+
+export function updateEvent(eventId, event) {
+  return apiRequest(`/events/${eventId}`, { method: "PUT", body: event });
+}
+
+export function deleteEvent(eventId) {
+  return apiRequest(`/events/${eventId}`, { method: "DELETE" });
+}
+
+export function addEventSeats(eventId, seats) {
+  return apiRequest(`/events/${eventId}/add-seats`, {
+    method: "POST",
+    body: { seats },
+  });
+}
+
 export function searchEvents(filters = {}) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
