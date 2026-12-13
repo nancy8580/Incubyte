@@ -149,6 +149,29 @@ def test_protected_route_rejects_token_for_deleted_or_unknown_user(client):
     assert response.json()["detail"] == "Invalid or expired bearer token"
 
 
+@pytest.mark.parametrize("role", ["user", "admin"])
+def test_current_user_endpoint_returns_database_identity_and_role(
+    client, user_factory, role
+):
+    from app.models import UserRole
+
+    user = user_factory(role=UserRole(role))
+    token = create_access_token(user.id, TEST_SECRET_KEY)
+
+    response = client.get(
+        "/api/auth/me", headers={"Authorization": f"Bearer {token}"}
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {"id": user.id, "email": user.email, "role": role}
+
+
+def test_current_user_endpoint_requires_authentication(client):
+    response = client.get("/api/auth/me")
+
+    assert response.status_code == 401
+
+
 @pytest.mark.parametrize("token_kind", ["expired", "garbage"])
 def test_protected_route_rejects_expired_or_garbage_token(client, token_kind):
     _register(client)
