@@ -5,7 +5,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, status
 from sqlalchemy.orm import Session
 
+from app.auth.dependencies import get_current_user
 from app.core.database import get_db_session
+from app.models import User
 from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
 from app.services.auth_service import AuthService
 
@@ -43,3 +45,11 @@ def login(
         request.app.state.settings,
     )
     return TokenResponse(access_token=access_token)
+
+
+@router.get("/me", response_model=UserResponse)
+def current_user(
+    user: Annotated[User, Depends(get_current_user)],
+) -> UserResponse:
+    """Return the current database identity and role for the active token."""
+    return UserResponse(id=user.id, email=user.email, role=user.role.value)
