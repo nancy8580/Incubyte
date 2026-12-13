@@ -46,8 +46,12 @@ def test_my_bookings_returns_only_owner_records_newest_first(
 ):
     owner = user_factory()
     other_user = user_factory()
-    first_event = event_factory(event_code="MY-BOOKING-1")
-    second_event = event_factory(event_code="MY-BOOKING-2")
+    first_event = event_factory(
+        event_code="MY-BOOKING-1", name="First Gathering", venue="Old Hall"
+    )
+    second_event = event_factory(
+        event_code="MY-BOOKING-2", name="Latest Gathering", venue="River Hall"
+    )
     other_event = event_factory(event_code="OTHER-BOOKING")
     now = datetime.now(timezone.utc)
     oldest = _booking(db_session, owner, first_event, now - timedelta(days=2))
@@ -59,6 +63,9 @@ def test_my_bookings_returns_only_owner_records_newest_first(
     assert response.status_code == 200
     assert [item["id"] for item in response.json()] == [newest.id, oldest.id]
     assert {item["user_id"] for item in response.json()} == {owner.id}
+    assert response.json()[0]["event_name"] == "Latest Gathering"
+    assert response.json()[0]["event_venue"] == "River Hall"
+    assert response.json()[0]["event_starts_at"] == second_event.starts_at.isoformat()
 
 
 def test_my_bookings_returns_empty_list_for_user_without_bookings(client, user_factory):
