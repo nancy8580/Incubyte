@@ -3,7 +3,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AliasPath, BaseModel, ConfigDict, Field
 
 from app.models import BookingStatus
 
@@ -29,3 +29,6 @@ class BookingResponse(BaseModel):
     total_price: Decimal
     booked_at: datetime
     status: BookingStatus
+    event_name: str = Field(validation_alias=AliasPath("event", "name"))
+    event_venue: str = Field(validation_alias=AliasPath("event", "venue"))
+    event_starts_at: datetime = Field(validation_alias=AliasPath("event", "starts_at"))

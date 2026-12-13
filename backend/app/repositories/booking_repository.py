@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models import Booking, BookingStatus, Event
 
@@ -18,6 +18,7 @@ class BookingRepository:
         """Return one user's bookings newest first with a stable tie-break."""
         statement = (
             select(Booking)
+            .options(joinedload(Booking.event))
             .where(Booking.user_id == user_id)
             .order_by(Booking.booked_at.desc(), Booking.id.desc())
         )
