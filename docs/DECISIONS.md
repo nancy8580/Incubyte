@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Private records for implementation choices. Add one entry per significant decision and never rewrite history.
+Public record of implementation choices. Add one entry per significant decision and preserve earlier decisions as the project evolves.
 
 ## D-001 — Backend stack
 
@@ -273,3 +273,155 @@ Private records for implementation choices. Add one entry per significant decisi
 **Trade-offs:** First-time setup requires generating a secret before starting the API; local tests provide their own test-only secret.
 
 **Where in code:** `backend/app/core/config.py`, `.env.example`, and `backend/tests/test_config.py`.
+
+## D-015 — Frontend API routing and token storage
+
+**Context:** The browser UI must call FastAPI during local development and retain authentication while navigating or refreshing the tab.
+
+**Options:**
+1. Call FastAPI on a separate origin and configure CORS for the local Vite origin.
+2. Proxy `/api` through Vite during development and use a same-origin reverse proxy in deployment.
+3. Keep the bearer token only in React memory, store it in `sessionStorage` or `localStorage`, or change the backend to issue an HttpOnly cookie.
+
+**Decision:** Vite proxies `/api` to FastAPI. Store the returned bearer token in `sessionStorage`; the shared API client attaches it and clears it on any 401 response.
+
+**Why:** The proxy avoids development CORS setup and gives the browser one origin. Session storage survives reloads in the current tab while clearing when that tab closes. Centralizing token attachment and unauthorized handling keeps individual components free of authentication plumbing.
+
+**Why not the others:** Direct cross-origin requests add CORS configuration to local setup. Memory storage loses authentication on reload; local storage keeps the token longer than needed. An HttpOnly cookie is safer from JavaScript-based token theft but requires backend cookie issuance, credentialed CORS or same-origin deployment, and CSRF protections that the bearer API does not currently provide.
+
+**Trade-offs:** Session storage remains readable by page JavaScript, so an XSS vulnerability could steal the token. Production should use HTTPS and a same-origin proxy; a future cookie migration should include CSRF defenses.
+
+**Where in code:** `frontend/vite.config.js`, `frontend/src/api/client.js`, `frontend/src/auth/AuthContext.jsx`, and the frontend request-flow guide.
+
+## D-016 — Interpret event date filters in the browser's local timezone
+
+**Context:** The event search API compares timezone-aware instants, while a date input returns a calendar day without a timezone.
+
+**Options:**
+1. Treat selected days as UTC calendar days.
+2. Treat selected days in the browser's local timezone and convert day boundaries to UTC instants.
+3. Ask the user to choose a timezone for every search.
+
+**Decision:** Treat `from` as the start of that selected local day and `to` as the end of that selected local day, then send both as UTC ISO timestamps.
+
+**Why:** This matches what a user expects when filtering events by a date on their own device, and it lets the API keep its timezone-aware instant contract.
+
+**Why not the others:** UTC day boundaries can omit events that appear on the selected local day. A timezone picker is unnecessary complexity for this assessment.
+
+**Trade-offs:** The same search dates can correspond to different UTC ranges for users in different timezones. The filter panel labels that its dates use local time.
+
+**Where in code:** `frontend/src/components/events/FilterPanel.jsx` (`localDateBoundary`) and the event search API client.
+
+## D-017 — Display event prices in Indian rupees
+
+**Context:** The API stores and returns exact decimal prices but the assessment does not define a currency code.
+
+**Options:**
+1. Show the raw decimal amount without a currency symbol.
+2. Assume Indian rupees based on the assessment's India context.
+3. Add currency as an event field and support multiple currencies.
+
+**Decision:** Show the exact returned decimal with an `₹` prefix in cards and filters.
+
+**Why:** The assessment context and user's local timezone are India-based, and a currency marker makes the displayed amount understandable while preserving the backend's decimal text.
+
+**Why not the others:** An unlabeled number is ambiguous. Multi-currency data is outside the current model and would require currency storage and conversion rules.
+
+**Trade-offs:** The UI assumes all event prices are INR because the backend has no currency field. If the product adds other markets, currency should become explicit event data rather than a client guess.
+
+**Where in code:** `frontend/src/components/events/EventCard.jsx` and `frontend/src/components/events/FilterPanel.jsx`.
+
+## D-018 — Load the current user from the database after login
+
+**Context:** The frontend must show administrator tools only to administrators. The JWT contains a user identifier and expiry, not a role, so the browser cannot safely infer the role from the token.
+
+**Options:**
+1. Put role in the signed JWT and trust its claim until the token expires.
+2. Add `GET /api/auth/me` and load the current user/role from the database.
+3. Let the frontend show admin controls to everyone and rely only on backend authorization errors.
+
+**Decision:** Add the authenticated `GET /api/auth/me` response and load it after login or when restoring a saved token. The admin route and navigation use this database-backed role; backend `require_admin` remains the actual authorization boundary.
+
+**Why:** Role changes take effect without waiting for token expiry, and users get a coherent UI before attempting restricted actions. The server still independently checks every admin endpoint.
+
+**Why not the others:** A JWT role can become stale after a role change. Showing admin controls to all users creates confusing failures and does not meet the intended role-aware interface.
+
+**Trade-offs:** Login now makes one extra request. If `/me` fails, the frontend clears the just-issued token rather than creating an authenticated session with unknown role.
+
+**Where in code:** `backend/app/api/auth.py`, `backend/app/schemas/auth.py`, `frontend/src/api/client.js`, `frontend/src/auth/AuthContext.jsx`, `frontend/src/App.jsx`, and their tests.
+
+## D-019 — Include event context in booking-history responses
+
+**Context:** Booking history must continue to show event name, venue, and start time for past or deleted-from-upcoming events, and must decide whether cancellation is still allowed.
+
+**Options:**
+1. Return only booking fields and make the frontend separately search upcoming events for event details.
+2. Add event summary fields to the booking response and eager-load the related event for the history query.
+3. Store a full copy of mutable event details on each booking.
+
+**Decision:** Return `event_name`, `event_venue`, and `event_starts_at` as read-only response fields derived from the related event. `list_for_user()` eager-loads the event so rendering does not need a second call per booking.
+
+**Why:** History remains understandable for events that are no longer upcoming, and cancellation visibility can compare the authoritative event start. A single joined query avoids a request per booking.
+
+**Why not the others:** Upcoming search omits past events and would make historic rows incomplete. Copying all event details adds duplicated mutable data without an assessment requirement; the existing deletion rule protects booking history from event deletion.
+
+**Trade-offs:** The booking response has three additional read-only fields and its repository query joins the event relation.
+
+**Where in code:** `backend/app/schemas/bookings.py`, `backend/app/repositories/booking_repository.py`, `frontend/src/components/bookings/BookingHistoryList.jsx`, and My Bookings tests.
+
+## D-020 — Keep demo data in a repeatable local seed script
+
+**Context:** The assessment needs demo admin/user logins and events that show bookable, sold-out, and past-event conditions. Demo rows should not be inserted by production migrations.
+
+**Options:**
+1. Add fixed demo users/events in the initial migration.
+2. Create an idempotent local seed script that runs after migrations.
+3. Ask the user to create all demo records through the UI by hand.
+
+**Decision:** Use `backend/seed.py` after `alembic upgrade head`. It creates or resets two named local demo accounts and upserts event rows by stable codes. It clears the demo user's prior bookings so the Playwright walkthrough is repeatable.
+
+**Why:** Schema changes remain separate from sample data, and a new developer can recreate the same screenshots and account roles with one command.
+
+**Why not the others:** Demo credentials in a migration would be applied to every environment. Manual setup is slow and introduces inconsistent event states.
+
+**Trade-offs:** Fixed demo passwords are intentionally unsuitable for production. The script assumes a trusted local database and a migration has already created the schema.
+
+**Where in code:** `backend/seed.py`, `.env.example`, README setup instructions, and Playwright screenshot script.
+
+## D-021 — Capture screenshots from the running application with Playwright
+
+**Context:** Screenshots must reflect the finished responsive UI and be reproducible rather than drawn or edited by hand.
+
+**Options:**
+1. Capture screens manually from a browser and store one-off files.
+2. Use an automated browser script against the seeded local services.
+3. Generate UI images from static mockup HTML.
+
+**Decision:** Use Playwright Chromium from `frontend/scripts/capture-screenshots.js` to sign in as demo user/admin, book tickets to populate history, resize to a mobile viewport, and save full-page PNG files under `docs/screenshots/`.
+
+**Why:** The files show the actual application and can be regenerated after changes by running one script.
+
+**Why not the others:** Manual capture is harder to repeat consistently; mockups do not prove that the real app renders correctly.
+
+**Trade-offs:** Capturing requires the API, Vite, seed data, and a locally installed Playwright browser. The script changes local demo booking data; rerunning the seed resets it.
+
+**Where in code:** `frontend/scripts/capture-screenshots.js`, `frontend/package.json`, `backend/seed.py`, and `docs/screenshots/`.
+
+## D-022 — Split CI into independent backend and frontend jobs
+
+**Context:** A push should validate both the API and browser app and must not depend on a developer's machine or local database.
+
+**Options:**
+1. Run only backend CI and rely on manual frontend checks.
+2. Run both ecosystems in one sequential job.
+3. Run independent backend and frontend jobs on each push (and pull request).
+
+**Decision:** Use two GitHub Actions jobs. The backend job installs `backend/requirements.txt` and runs pytest with terminal and XML coverage output against SQLite. The frontend job uses Node 22, runs `npm ci`, Vitest, and the Vite production build.
+
+**Why:** Both stacks are checked consistently, and independent jobs provide clear failures without sharing unrelated setup.
+
+**Why not the others:** A backend-only workflow misses frontend regressions. A single job spends time installing both stacks serially and couples their failure reporting.
+
+**Trade-offs:** CI does not yet upload coverage artifacts or run a live-browser E2E suite; the Playwright screenshots are generated locally.
+
+**Where in code:** `.github/workflows/ci.yml`.

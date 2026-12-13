@@ -1,103 +1,221 @@
-# Event Ticket Booking System
+# Gather — Event Ticket Booking
 
-A full-stack event ticket booking app built test-first for the Incubyte TDD kata.
+Gather is a full-stack event discovery and ticket-booking app built for the
+Incubyte Software Craftsperson assessment. It supports account registration,
+searching upcoming events, booking and cancelling tickets, and administrator
+event management.
 
-- **Backend:** Python, FastAPI, SQLAlchemy, Alembic, SQLite (Postgres-ready)
-- **Frontend:** React, Vite, Tailwind CSS
+## Features
 
-## Backend
+- FastAPI REST API with bcrypt password hashing and JWT bearer authentication.
+- Role-based admin access. Admins are provisioned through `ADMIN_EMAILS` at
+  registration or through the local seed script.
+- SQLAlchemy 2.x, Alembic migrations, SQLite for local development, and a
+  PostgreSQL-ready database URL.
+- Exact decimal money values, UTC-aware event times, immutable booking price
+  snapshots, and atomic seat decrement/cancellation updates.
+- React single-page app with event search, accessible booking dialogs, booking
+  history, admin event forms, responsive layouts, and toast feedback.
+- Meaningful backend and frontend tests, a 95% backend statement-coverage run,
+  and automated CI on pushes and pull requests.
 
-The backend includes the app factory, `/health`, SQLAlchemy models and Alembic
-migrations; register/login with bcrypt password hashes and JWT bearer
-authentication; admin-provisioned event management and search; ticket booking,
-booking history, cancellation, and administrator capacity increases. Admin
-emails are provisioned through `ADMIN_EMAILS`.
+## Architecture
 
-### Setup and run (PowerShell)
+```mermaid
+flowchart LR
+  Browser[React SPA<br/>Vite + Tailwind] -->|/api in development| Proxy[Vite dev proxy]
+  Proxy --> Routers[FastAPI routers]
+  Routers --> Schemas[Pydantic validation]
+  Routers --> Services[Business services]
+  Services --> Repos[SQLAlchemy repositories]
+  Repos --> DB[(SQLite locally<br/>PostgreSQL-ready)]
+  Routers -. Depends: bearer identity/admin .-> Auth[Auth dependencies]
+  Services -. domain errors .-> Handlers[Central HTTP error mapping]
+  Handlers --> Routers
+```
 
-From the repository root:
+Backend request path: router and schema validation → authentication dependency
+and service rules → repository query/transaction → database → response schema.
+The frontend calls one API client, which adds the bearer token and translates
+FastAPI errors into messages for pages and forms. The Vite proxy is for local
+development; production needs a same-origin `/api` rewrite or configured CORS.
+
+## API endpoints
+
+All event, booking, and admin endpoints below require a bearer token. Event
+creation, update, deletion, and seat increases also require the admin role.
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| `GET` | `/health` | Public | Report that the API process can respond. |
+| `POST` | `/api/auth/register` | Public | Register a user; role is not accepted from the client. |
+| `POST` | `/api/auth/login` | Public | Verify credentials and return a JWT. |
+| `GET` | `/api/auth/me` | Signed in | Return the current database-backed user and role. |
+| `GET` | `/api/events` | Signed in | List upcoming events in chronological order. |
+| `GET` | `/api/events/search` | Signed in | Search upcoming events by name, venue, category, date, and price ranges. |
+| `POST` | `/api/events` | Admin | Create an event. |
+| `PUT` | `/api/events/{id}` | Admin | Replace an event's editable details. |
+| `DELETE` | `/api/events/{id}` | Admin | Delete an event without booking history. |
+| `POST` | `/api/events/{id}/book` | Signed in | Book a positive whole number of available tickets. |
+| `POST` | `/api/events/{id}/add-seats` | Admin | Atomically add a positive whole number of seats. |
+| `GET` | `/api/bookings/me` | Signed in | List the current user's bookings, newest first. |
+| `POST` | `/api/bookings/{id}/cancel` | Booking owner | Cancel before the event starts and restore seats once. |
+
+Search accepts optional `name`, `venue`, `category`, `from`, `to`, `min_price`,
+and `max_price` query parameters. Supplied filters combine with AND; date bounds
+and price bounds are inclusive.
+
+## Local setup (PowerShell)
+
+Use Python 3.12+ and Node.js 22+. From the repository root in PowerShell:
 
 ```powershell
-py -m venv .venv
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r backend\requirements.txt
 Copy-Item .env.example .env
-# Edit .env: set a private SECRET_KEY and add intended admin emails to ADMIN_EMAILS.
+notepad .env
+```
+
+Set `SECRET_KEY` in `.env` to a private random value of at least 32 characters.
+Keep the local SQLite `DATABASE_URL` from the example. Set
+`ADMIN_EMAILS=admin@example.com` if you also want that email to receive admin
+role through public registration. The seed script itself creates the demo
+administrator directly.
+
+Apply the migration, seed local demo data, and start the API:
+
+```powershell
 python -m alembic -c backend\alembic.ini upgrade head
+python backend\seed.py
 python -m uvicorn app.main:create_app --factory --app-dir backend --reload
 ```
 
-The API health check is available at `http://127.0.0.1:8000/health`.
-Authentication endpoints are `POST /api/auth/register` and
-`POST /api/auth/login`. The login response contains an `access_token` and
-`token_type: bearer`; authenticated `GET /api/auth/me` returns the current
-database-backed user and role for the frontend.
+In a second PowerShell window, start the UI:
 
-The event API currently supports authenticated upcoming-event listing at
-`GET /api/events` and admin-only create/update/delete at
-`POST /api/events`, `PUT /api/events/{id}`, and `DELETE /api/events/{id}`.
-Deletion returns a conflict when an event has booking history.
-`GET /api/events/search` accepts optional `name`, `venue`, `category`, `from`,
-`to`, `min_price`, and `max_price` filters; supplied filters are combined.
-Authenticated users can book tickets with `POST /api/events/{id}/book` and a
-JSON body such as `{"tickets": 2}`. `GET /api/bookings/me` returns the
-signed-in user's booking history, newest first. `POST /api/bookings/{id}/cancel`
-cancels the owner's booking before the event starts and restores its seats.
-Administrators can increase capacity with `POST /api/events/{id}/add-seats`
-and a JSON body such as `{"seats": 10}`.
-Set `SECRET_KEY` in `.env` to a private random value of at least 32 characters;
-the API refuses to start with a missing or short signing key.
+```powershell
+Set-Location frontend
+npm ci
+npm run dev
+```
 
-Run the backend tests from the repository root:
+Open the Vite URL shown in the terminal, usually `http://localhost:5173`.
+Vite forwards browser `/api` requests to FastAPI at `http://127.0.0.1:8000`.
+Set `VITE_API_PROXY_TARGET` before `npm run dev` if the API uses another URL.
+
+### Demo logins
+
+Running `python backend\seed.py` creates or resets these local-only accounts:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@example.com` | `DemoAdmin2026!` |
+| User | `user@example.com` | `DemoUser2026!` |
+
+These fixed credentials are for local assessment demos only; do not reuse them
+in a deployed environment. The seed creates upcoming bookable events, a
+sold-out event, and a past event. The API intentionally omits past events from
+the upcoming list; the started-event disabled state is also covered by the
+`EventCard` component tests.
+
+## Tests and screenshots
+
+From the repository root, run the backend tests with coverage:
 
 ```powershell
 Push-Location backend
-python -m pytest -q
 python -m pytest tests --cov=app --cov-report=term-missing -q
 Pop-Location
 ```
 
-Each pytest run creates a file-backed SQLite database in pytest's temporary
-directory; the database is not shared with the app's local database.
-
-## Frontend
-
-Use Node.js 22.12 or newer. Keep the FastAPI server running in one PowerShell
-window, then start Vite from the repository root in a second window:
+Run frontend tests and the production build:
 
 ```powershell
 Set-Location frontend
-npm install
-npm run dev
+npm ci
+npm run test:run
+npm run build
 ```
 
-Vite prints the local URL (usually `http://localhost:5173`). Its `/api` proxy
-forwards requests to FastAPI at `http://127.0.0.1:8000`; set
-`VITE_API_PROXY_TARGET` if the backend uses another address. Run the frontend
-tests and production build from `frontend/` with `npm run test:run` and
-`npm run build`.
+The latest captured results are in [docs/test-report.md](docs/test-report.md).
+The workflow in `.github/workflows/ci.yml` runs the backend tests with coverage
+and the frontend tests/build on every push and pull request.
 
-The browser stores its bearer token in `sessionStorage`, so it survives reloads
-in the current tab and is cleared when that tab closes. JavaScript can still
-read it; an XSS flaw could steal it. Production should use HTTPS and a same-origin
-reverse proxy, or configure FastAPI CORS for the deployed frontend origin.
+Screenshots captured against the seeded local app:
 
-The UI includes upcoming-event search and booking, a **My bookings** page with
-eligible cancellation, and an administrator-only **Manage events** page for
-creating, editing, deleting, and adding capacity. Run `npm ci` for a clean
-install, `npm run test:run` for the UI suite, and `npm run build` for production
-assets.
+| Screen | Screenshot |
+| --- | --- |
+| Login | ![Gather login screen](docs/screenshots/01-login.png) |
+| Registration | ![Gather registration screen](docs/screenshots/02-register.png) |
+| Events and sold-out state | ![Gather upcoming events](docs/screenshots/03-events-dashboard.png) |
+| Quantity and total confirmation | ![Gather booking quantity dialog](docs/screenshots/04-booking-quantity.png) |
+| Booking history | ![Gather booking history](docs/screenshots/05-my-bookings.png) |
+| Mobile events | ![Gather mobile event list](docs/screenshots/06-events-mobile.png) |
+| Admin event management | ![Gather admin events page](docs/screenshots/07-admin-events.png) |
+
+To recapture them, start the seeded backend and frontend, install the browser
+once with `npx playwright install chromium`, then run from `frontend/`:
+
+```powershell
+npm run screenshots
+```
+
+The screenshots and script are committed under `docs/screenshots/` and
+`frontend/scripts/`.
+
+## Optional deployment outline
+
+No live deployment is included with this repository. A possible setup is:
+
+1. Create a Render PostgreSQL database and a Render Python web service with
+   `backend/` as its root directory.
+2. Configure the service's build command as
+   `python -m pip install -r requirements.txt && python -m alembic -c alembic.ini upgrade head`.
+   Use `uvicorn app.main:create_app --factory --host 0.0.0.0 --port $PORT` as
+   the start command.
+3. Set `DATABASE_URL` to Render's PostgreSQL connection URL using the
+   `postgresql+psycopg://` scheme, plus a strong `SECRET_KEY` and the
+   comma-separated `ADMIN_EMAILS` value. Never use the demo credentials in
+   production.
+4. Deploy `frontend/` to Vercel with `npm run build` and `dist` as the output
+   directory. Configure a same-origin `/api/*` rewrite to the Render service.
+   The application uses relative `/api` URLs; a production rewrite is needed
+   because Vite's development proxy is not part of the production build.
+5. Apply the migration before serving traffic, then verify `/health`, login,
+   and the configured frontend-to-API rewrite.
 
 ## My AI Usage
 
-This section will be completed as the project is built, with the tools used,
-how I used them, and my reflection on their effect on my workflow.
+I used OpenAI Codex in the ChatGPT coding environment as an AI coding assistant
+throughout this assessment. I gave it the assessment brief and asked it to work
+in small test-first steps: add a failing test, confirm the failure, implement
+the smallest change, run the tests, and document the decision. I used it to
+draft and refine the FastAPI/SQLAlchemy architecture, authentication and
+booking workflows, React pages and components, tests, CI configuration, seed
+data, and this documentation. I also asked it to walk the user and admin flows
+and capture the running app with Playwright.
 
-## Repository layout
+I made the project choices and acceptance decisions: Python/FastAPI with
+SQLAlchemy and Alembic, React with Vite and Tailwind, the four event categories,
+admin provisioning, booking/cancellation rules, and the local demo flow. I
+used the reported test results and captured user/admin journeys to judge
+changes, and steered corrections where an action used the wrong booking ID or
+error feedback was confusing. The most important implementation choices were
+recorded in `docs/DECISIONS.md` for review. The code's 95% backend
+statement coverage is a useful check of tested branches, not proof that I
+understand the design; I am using the private project guide to prepare to
+explain each layer and trade-off myself.
 
-| Folder      | Contents                                   |
-|-------------|--------------------------------------------|
-| `backend/`  | FastAPI REST API and its pytest suite      |
-| `frontend/` | React single-page application              |
-| `docs/`     | Test report and other public documentation |
-| `prompts/`  | Raw AI chat history used during the kata   |
+AI made it practical to maintain a strict red-green rhythm across a full stack
+and to surface edge cases such as overselling and repeated cancellation. It
+also produced code that needed verification: I relied on failing tests, full
+suite runs, a production build, and real user/admin browser walkthroughs rather
+than treating generated output as correct by default. I will explain the
+trade-offs and code paths in my own words during the interview.
+
+## Assessment notes
+
+The private project guide is kept locally for interview preparation. The
+architecture decision log is committed for assessment review. The assessment
+PDF is a reference only and is excluded from Git. The assessment's required
+API, UI, tests, screenshots, README, and test report are in this repository.
